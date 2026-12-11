@@ -91,7 +91,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t*, std::size_t) { return
   unset(CMAKE_REQUIRED_LINK_OPTIONS)
   if(NOT K3SM_SDK_HAVE_LIBFUZZER)
     message(FATAL_ERROR "K3SM_SDK_FUZZ: ${CMAKE_CXX_COMPILER} cannot link -fsanitize=fuzzer "
-      "(Apple clang ships no libFuzzer runtime; use an LLVM clang, for example Homebrew's llvm)")
+      "(Apple clang ships no libFuzzer runtime; run the fuzz build with the clang++ of a k3sm pod, see hack/ci.sh)")
   endif()
   add_executable(k3sm_sdk_page_fuzz fuzz/page_fuzz.cpp)
   target_link_libraries(k3sm_sdk_page_fuzz PRIVATE k3sm::sdk)
