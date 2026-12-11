@@ -75,7 +75,7 @@ hack/ci.sh      # the full gate
   `FetchContent_MakeAvailable`, gives `k3sm::sdk` and builds nothing else. Never `GIT_SHALLOW`: CMake
   shallow-fetches only a tag or a branch, not a sha.
 - **One version source.** The `project()` VERSION in `CMakeLists.txt` generates
-  `k3sm/version.hpp` from `include/k3sm/version.hpp.in`; never edit a copy by hand. The package
+  the `version.hpp` header (under `k3sm/`) from `include/k3sm/version.hpp.in`; never edit a copy by hand. The package
   version is `SameMajorVersion`; `ARCH_INDEPENDENT` stays only while the SDK is header-only.
   `hack/verify-version.sh` checks that the git tag, the CMake version and the generated header agree.
 - Every C and C++ file starts with the Apache-2.0 header in `hack/boilerplate/boilerplate.cpp.txt`;
