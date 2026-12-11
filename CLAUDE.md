@@ -67,7 +67,7 @@ hack/ci.sh      # the full gate
 - Every C and C++ file starts with the Apache-2.0 header in `hack/boilerplate/boilerplate.cpp.txt`;
   `ci.sh` checks it. CMake and shell files carry the two-line `Copyright` and
   `SPDX-License-Identifier` comment.
-- Workflows under `.github/workflows/` stay fully commented out; `ci.sh` checks it.
+- No file may exist under `.github/workflows/`; `ci.sh` checks it.
 
 ## Commits
 Conventional Commits per `CONTRIBUTING.md`. Scopes are the top-level directory changed (`include`,
