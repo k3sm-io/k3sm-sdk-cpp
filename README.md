@@ -244,8 +244,8 @@ For that reason `hack/ci.sh` refuses to run as root, before any build step.
 Requirements: CMake 3.24 or later and a C++20 compiler (Apple clang from the
 Xcode Command Line Tools is enough). The SDK depends on nothing outside the
 standard library. `hack/ci.sh --stress` also needs a clang with libFuzzer, which
-Apple clang does not ship: on macOS, `brew install llvm` provides one, and
-`K3SM_SDK_FUZZ_CXX` can name any other.
+Apple clang does not ship. It runs in a k3sm pod, never installed on the host:
+`K3SM_SDK_FUZZ_CXX` names the pod's `clang++`.
 
 `hack/ci.sh` and `hack/linux-test.sh` build and run the tests under
 AddressSanitizer and UndefinedBehaviorSanitizer. When the compiler cannot link

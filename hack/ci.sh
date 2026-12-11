@@ -63,8 +63,8 @@
 #                     latencies; it checks no threshold)
 #               libFuzzer is required. Apple clang ships no libFuzzer
 #               runtime, so the stage looks for an LLVM clang++
-#               (K3SM_SDK_FUZZ_CXX, then $CXX, then Homebrew's llvm) and
-#               fails, naming how to get one, when none links
+#               (K3SM_SDK_FUZZ_CXX, then $CXX) and fails, pointing at a
+#               k3sm pod's clang++, when none links
 #               -fsanitize=fuzzer.
 #   --compile-extras
 #               build (never run) the torn-read stress test and the
@@ -283,7 +283,7 @@ fuzz_cxx() {
 #include <cstdint>
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t*, std::size_t) { return 0; }
 CPP
-	for c in "${K3SM_SDK_FUZZ_CXX:-}" "${CXX:-c++}" /opt/homebrew/opt/llvm/bin/clang++ /usr/local/opt/llvm/bin/clang++; do
+	for c in "${K3SM_SDK_FUZZ_CXX:-}" "${CXX:-c++}"; do
 		if [ -z "$c" ] || ! command -v "$c" >/dev/null; then
 			continue
 		fi
