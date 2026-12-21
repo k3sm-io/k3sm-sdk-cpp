@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # verify-version-selftest.sh -- check that hack/verify-version.sh can fail.
-# Each case builds a fake tree (CMakeLists.txt, README.md, CLAUDE.md, a
+# Each case builds a fake tree (CMakeLists.txt, README.md, a
 # generated k3sm/version.hpp and a throwaway git repo) under a temp dir, runs
 # a copy of verify-version.sh against it and asserts the exit code and the
 # FAIL text:
@@ -33,7 +33,6 @@ mktree() {
 	cp hack/verify-version.sh "$d/hack/"
 	printf 'project(k3sm-sdk\n  VERSION 1.2.3\n  LANGUAGES CXX)\n' > "$d/CMakeLists.txt"
 	printf '  GIT_TAG %s # v1.2.3\n' "$sha" > "$d/README.md"
-	printf 'no pin here\n' > "$d/CLAUDE.md"
 	cat > "$d/build/generated/k3sm/version.hpp" <<EOF
 #define K3SM_SDK_VERSION_MAJOR $maj
 #define K3SM_SDK_VERSION_MINOR $min
@@ -77,8 +76,8 @@ g "$tmp/tag" tag v1.2.4
 expect tag 1 "FAIL: tag v1.2.4 on HEAD, CMake version is 1.2.3"
 
 mktree comment 1.2.3 1.2.3
-printf '  GIT_TAG %s # v1.2\n' "$sha" > "$tmp/comment/CLAUDE.md"
-expect comment 1 "FAIL: CLAUDE.md: malformed tag comment 'v1.2'"
+printf '  GIT_TAG %s # v1.2\n' "$sha" > "$tmp/comment/README.md"
+expect comment 1 "FAIL: README.md: malformed tag comment 'v1.2'"
 
 mktree header 1.2.3 1.2.3
 rm "$tmp/header/build/generated/k3sm/version.hpp"
