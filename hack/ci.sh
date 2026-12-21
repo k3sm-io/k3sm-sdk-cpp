@@ -30,7 +30,7 @@
 #   5. shellcheck over every hack/**/*.sh, and hack/linux-test.sh (the
 #      entry point on a Linux host) refuses on any other host
 #   6. every C and C++ file carries the Apache-2.0 header
-#   7. no file exists under .github/workflows/ (no CI on GitHub, see CLAUDE.md)
+#   7. no file exists under .github/workflows/ (no CI on GitHub)
 #   8. the dependency supply-chain check: its self-test, then the live tree
 #   9. the vendored page fixtures match their SHA256SUMS
 #      (hack/verify-fixtures.sh, after its self-test)

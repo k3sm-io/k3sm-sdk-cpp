@@ -6,7 +6,7 @@
 # k3sm/version.hpp in <build-dir> and the git tag all name one version.
 #   - the generated header's macros and version_string equal the CMake version;
 #   - a v* tag on HEAD equals the CMake version;
-#   - a "# vX.Y.Z" tag comment beside a GIT_TAG in README.md or CLAUDE.md, when
+#   - a "# vX.Y.Z" tag comment beside a GIT_TAG in README.md, when
 #     one is present, is a well-formed release tag (the doc pins a placeholder
 #     until a release exists, so it is checked for shape, not for equality).
 set -euo pipefail
@@ -29,7 +29,7 @@ for t in $tags; do
 	[ "$t" = "v$cmake_ver" ] || { echo "FAIL: tag $t on HEAD, CMake version is $cmake_ver"; exit 1; }
 done
 
-for f in README.md CLAUDE.md; do
+for f in README.md; do
 	while IFS= read -r t; do
 		[[ "$t" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "FAIL: $f: malformed tag comment '$t'"; exit 1; }
 	done < <(sed -n 's/.*GIT_TAG[[:space:]]\{1,\}[0-9a-f]\{40\}[[:space:]]*#[[:space:]]*\([^[:space:]]*\).*/\1/p' "$f")
