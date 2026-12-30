@@ -45,8 +45,10 @@ public:
         // truncated: a file shorter than headerSize + bodySize, or a bodySize
         // below the size this reader knows.
         truncated = 3,
-        // corrupt: a well-formed header, but a field outside its own domain
-        // (a nodeNameLen above max_node_name_bytes).
+        // corrupt: a well-formed header, but a field outside its own domain:
+        // a nodeNameLen above max_node_name_bytes, a writer period below one
+        // second, a gpuPresent other than 0, 1 or absent, or a code of 0 in
+        // platform, level or the unit of a used signal slot.
         corrupt = 4,
         // torn: no stable read after reader_retries attempts.
         torn = 5,
@@ -57,8 +59,9 @@ public:
         node_name_too_long = 7,
         // invalid_snapshot: the writer was given a snapshot the layout cannot
         // carry (an empty node name, a writer period below one second, a
-        // platform or level outside its table, too many slots, a platform
-        // block that does not match the platform).
+        // platform or level outside its table, too many slots, a used slot
+        // with an unset id, unit or band, any other code outside its table, a
+        // platform block that does not match the platform).
         invalid_snapshot = 8,
         // invalid_argument: a writer argument is unusable (a null buffer or a
         // buffer shorter than page_size, a null page or lock path, a lock file

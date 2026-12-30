@@ -266,6 +266,7 @@ void test_encode_refusals() {
     K3SM_CHECK(invalid([](sdk::snapshot& t) { t.signal_count = sdk::max_signals + 1; }));
     K3SM_CHECK(invalid([](sdk::snapshot& t) { t.counter_count = sdk::max_counters + 1; }));
     K3SM_CHECK(invalid([](sdk::snapshot& t) { t.signals[0].id = sdk::signal_id::unset; }));
+    K3SM_CHECK(invalid([](sdk::snapshot& t) { t.signals[0].unit = sdk::unit::unset; }));
     K3SM_CHECK(invalid([](sdk::snapshot& t) { t.signals[0].unit = static_cast<sdk::unit>(4); }));
     K3SM_CHECK(invalid([](sdk::snapshot& t) { t.counters[0].band = sdk::band::unset; }));
 }
@@ -273,7 +274,7 @@ void test_encode_refusals() {
 // Each field check of the encoder, one mutated field per case, from the
 // darwin golden or, for the linux cases, the linux producer golden: every
 // case is refused as invalid_snapshot, and the unmutated baseline is not.
-// Two of them are also refused by a live publish that leaves the page as it
+// Three of them are also refused by a live publish that leaves the page as it
 // was.
 struct field_case {
     const char* name;
@@ -320,6 +321,8 @@ void test_encode_field_checks() {
          [](sdk::snapshot& t) { t.counters[0].band = static_cast<sdk::band>(sdk::detail::band_codes + 1); }},
         {"band out of range on the last counter", false,
          [](sdk::snapshot& t) { t.counters[t.counter_count - 1].band = static_cast<sdk::band>(sdk::detail::band_codes + 1); }},
+        {"unit unset on the last slot", false,
+         [](sdk::snapshot& t) { t.signals[t.signal_count - 1].unit = sdk::unit::unset; }},
     };
     for (const field_case& c : cases) {
         sdk::snapshot t = c.linux_golden ? linux_producer : darwin;
@@ -339,7 +342,7 @@ void test_encode_field_checks() {
         return;
     }
     K3SM_CHECK(w->publish(darwin).has_value());
-    for (std::size_t i : {std::size_t{4}, std::size_t{10}}) {
+    for (std::size_t i : {std::size_t{4}, std::size_t{10}, std::size_t{13}}) {
         const std::string before = k3sm_test::read_file(page);
         sdk::snapshot bad = darwin;
         cases[i].mutate(bad);
@@ -348,6 +351,104 @@ void test_encode_field_checks() {
             k3sm_test::fail(__FILE__, __LINE__, cases[i].name);
         }
         K3SM_CHECK_EQ(first_difference(before, k3sm_test::read_file(page)), -1);
+    }
+}
+
+// writer_accepts encodes s and, when the encoder takes it, reads the page
+// back: a page the writer accepts and the reader rejects fails the test.
+bool writer_accepts(const sdk::snapshot& s, const std::string& what) {
+    alignas(8) unsigned char buf[sdk::page_size];
+    if (!sdk::encode_page(s, buf, sizeof buf)) {
+        return false;
+    }
+    const auto r = sdk::detail::read_page(sdk::detail::mapped_source{buf, sizeof buf}, observed);
+    if (!r) {
+        k3sm_test::fail(__FILE__, __LINE__,
+                        what + ": the writer accepts a page the reader rejects as " + std::string(r.error().name()));
+    }
+    return true;
+}
+
+// Every code site, from 0 to the first code past its table: the writer
+// accepts exactly the codes from lowest to count, and the reader accepts
+// every page the writer does. The writer period and the node name length are
+// held to the same rule at their edges.
+void test_accepted_snapshots_read_back() {
+    namespace d = sdk::detail;
+    const sdk::snapshot darwin = golden("darwin.v1.page");
+    K3SM_CHECK(darwin.signal_count > 1);
+    K3SM_CHECK(darwin.counter_count > 0);
+
+    struct site {
+        const char* name;
+        std::uint64_t lowest;
+        std::uint64_t count;
+        void (*set)(sdk::snapshot&, std::uint64_t);
+    };
+    const site sites[] = {
+        {"platform", 1, d::platform_codes,
+         [](sdk::snapshot& t, std::uint64_t c) {
+             t.platform = static_cast<sdk::platform>(c);
+             if (t.platform == sdk::platform::linux_) {
+                 t.darwin.reset();
+                 t.linux_ = sdk::linux_signals{};
+             }
+         }},
+        {"level", 1, d::level_codes,
+         [](sdk::snapshot& t, std::uint64_t c) { t.level = static_cast<sdk::level>(c); }},
+        {"signal id", 1, d::signal_codes,
+         [](sdk::snapshot& t, std::uint64_t c) { t.signals[0].id = static_cast<sdk::signal_id>(c); }},
+        {"unit", 1, d::unit_codes,
+         [](sdk::snapshot& t, std::uint64_t c) { t.signals[0].unit = static_cast<sdk::unit>(c); }},
+        {"unit of the last slot", 1, d::unit_codes,
+         [](sdk::snapshot& t, std::uint64_t c) { t.signals[t.signal_count - 1].unit = static_cast<sdk::unit>(c); }},
+        {"trend", 0, d::trend_codes,
+         [](sdk::snapshot& t, std::uint64_t c) { t.signals[0].trend = static_cast<sdk::trend>(c); }},
+        {"limiting resource", 0, d::limiting_resource_codes,
+         [](sdk::snapshot& t, std::uint64_t c) {
+             t.signals[0].limiting_resource = static_cast<sdk::limiting_resource>(c);
+         }},
+        {"shared with", 0, d::signal_codes,
+         [](sdk::snapshot& t, std::uint64_t c) { t.signals[0].shared_with = static_cast<sdk::signal_id>(c); }},
+        {"admit reason signal", 0, d::signal_codes,
+         [](sdk::snapshot& t, std::uint64_t c) { t.admit_reason_signal = static_cast<sdk::signal_id>(c); }},
+        {"kill mode", 0, d::kill_mode_codes,
+         [](sdk::snapshot& t, std::uint64_t c) { t.kill_mode.mode = static_cast<sdk::kill_mode>(c); }},
+        {"kill mode reason", 0, d::kill_mode_reason_codes,
+         [](sdk::snapshot& t, std::uint64_t c) { t.kill_mode.reason = static_cast<sdk::kill_mode_reason>(c); }},
+        {"recommendation basis", 0, d::signal_codes,
+         [](sdk::snapshot& t, std::uint64_t c) { t.recommendation.basis = static_cast<sdk::signal_id>(c); }},
+        {"band", 1, d::band_codes,
+         [](sdk::snapshot& t, std::uint64_t c) { t.counters[0].band = static_cast<sdk::band>(c); }},
+    };
+    for (const site& f : sites) {
+        for (std::uint64_t c = 0; c <= f.count + 1; ++c) {
+            sdk::snapshot t = darwin;
+            f.set(t, c);
+            const std::string what = std::string(f.name) + " code " + std::to_string(c);
+            if (writer_accepts(t, what) != (c >= f.lowest && c <= f.count)) {
+                k3sm_test::fail(__FILE__, __LINE__, what + ": wrong writer verdict");
+            }
+        }
+    }
+
+    for (const std::int64_t period : {std::numeric_limits<std::int64_t>::min(), std::int64_t{-1}, std::int64_t{0},
+                                      std::int64_t{1}, std::numeric_limits<std::int64_t>::max()}) {
+        sdk::snapshot t = darwin;
+        t.writer_period_seconds = period;
+        K3SM_CHECK_EQ(writer_accepts(t, "writer period " + std::to_string(period)), period >= 1);
+    }
+    for (const std::uint64_t len : {std::uint64_t{0}, std::uint64_t{1}, sdk::max_node_name_bytes,
+                                    sdk::max_node_name_bytes + 1}) {
+        sdk::snapshot t = darwin;
+        t.node_name_len = len;
+        K3SM_CHECK_EQ(writer_accepts(t, "node name length " + std::to_string(len)),
+                      len >= 1 && len <= sdk::max_node_name_bytes);
+    }
+    for (const std::optional<bool> gpu : {std::optional<bool>{}, std::optional<bool>{false}, std::optional<bool>{true}}) {
+        sdk::snapshot t = darwin;
+        t.capacity.gpu_present = gpu;
+        K3SM_CHECK(writer_accepts(t, "gpu present"));
     }
 }
 
@@ -1433,6 +1534,7 @@ int main() {
     writer_test::test_encode_minor1_fields();
     writer_test::test_encode_refusals();
     writer_test::test_encode_field_checks();
+    writer_test::test_accepted_snapshots_read_back();
     writer_test::test_notify_vectors();
     writer_test::test_live_page();
     writer_test::test_lock_left_by_dead_writer();

@@ -110,7 +110,9 @@ constexpr bool code_in(E e, std::uint64_t count) noexcept {
 
 // check_snapshot holds s to what the layout can carry, as the apis encoder
 // does: the node name, the writer period, the platform and level codes, the
-// slot counts, the platform blocks and every code of every filled slot.
+// slot counts, the platform blocks and every code of every filled slot. It
+// refuses every field value decode reports as corrupt or abi_mismatch, so a
+// writer never publishes a page the reader's decode rejects.
 inline result<std::size_t> check_snapshot(const snapshot& s) noexcept {
     if (s.node_name_len > max_node_name_bytes) {
         return error::node_name_too_long;
@@ -132,9 +134,9 @@ inline result<std::size_t> check_snapshot(const snapshot& s) noexcept {
               code_in(s.recommendation.basis, signal_codes);
     for (std::size_t i = 0; i < s.signal_count; ++i) {
         const signal_record& r = s.signals[i];
-        ok = ok && r.id != signal_id::unset && code_in(r.id, signal_codes) && code_in(r.unit, unit_codes) &&
-             code_in(r.trend, trend_codes) && code_in(r.limiting_resource, limiting_resource_codes) &&
-             code_in(r.shared_with, signal_codes);
+        ok = ok && r.id != signal_id::unset && code_in(r.id, signal_codes) &&
+             r.unit != unit::unset && code_in(r.unit, unit_codes) && code_in(r.trend, trend_codes) &&
+             code_in(r.limiting_resource, limiting_resource_codes) && code_in(r.shared_with, signal_codes);
     }
     for (std::size_t i = 0; i < s.counter_count; ++i) {
         ok = ok && s.counters[i].band != band::unset && code_in(s.counters[i].band, band_codes);
